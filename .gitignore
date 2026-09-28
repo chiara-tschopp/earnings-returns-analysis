@@ -1,0 +1,26 @@
+# Data (not committed — see README for sourcing)
+*.csv
+
+# Intermediate QA / crop renders
+crop_*.png
+qa_*.jpg
+slide-*.jpg
+s[0-9]_*.jpg
+s[0-9][0-9]_*.jpg
+
+# Duplicate / intermediate figures
+fig5_return_shuffle.png
+fig5_shuffled_returns_robustness.png
+
+# Presentation prep & task brief
+presentation_prep*.docx
+Task.pdf
+
+# Slide decks
+*.pptx
+
+# OS / editor
+.DS_Store
+Thumbs.db
+__pycache__/
+*.pyc
