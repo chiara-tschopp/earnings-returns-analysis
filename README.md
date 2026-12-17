@@ -1,6 +1,6 @@
 # Earnings Day Stock Return Analysis
 
-Case study on how 100 anonymised US stocks move on earnings days, over 10 years (4,000 earnings events). It combines standard statistics with topological data analysis (TDA).
+Case study on how 100 anonymised and altered US stocks move on earnings days, over 10 years (4,000 earnings events). It combines standard statistics with topological data analysis (TDA).
 
 **Main result:** in this dataset, earnings days are 2.7× as volatile as normal days, but nothing tested here predicts the size of the move. An earlier version of this README claimed otherwise. That claim came from a look-ahead error, described below.
 
