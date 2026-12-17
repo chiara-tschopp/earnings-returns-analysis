@@ -122,8 +122,10 @@ drift = merged[merged['lag'].between(-WINDOW, WINDOW)].groupby('lag')['excess_re
 # 5. VOLATILITY CLUSTERING
 #    Does pre-earnings realized vol predict the magnitude of the earnings move?
 # ══════════════════════════════════════════════════════════════════════════════
+# shift(1): the window must END the day before earnings. Without it the
+# earnings-day return is inside its own predictor (look-ahead).
 price['rolling_vol'] = price.groupby('underlying')['ret'].transform(
-    lambda x: x.rolling(30, min_periods=15).std()
+    lambda x: x.rolling(30, min_periods=15).std().shift(1)
 )
 edays_v2 = edays.merge(
     price[['underlying', 'date', 'rolling_vol']], on=['underlying', 'date'], how='left'

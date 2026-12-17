@@ -65,12 +65,15 @@ price = price.join(idx.set_index('date')['idx_ret'], on='date')
 price['excess_ret'] = price['ret'] - price['idx_ret']
 
 # ── 3. Rolling vol (computed BEFORE filtering to earnings days) ────────────────
+# shift(1): the window must END the day before earnings. Without it the
+# earnings-day return is inside its own predictor (look-ahead).
 price['rolling_vol'] = price.groupby('underlying')['ret'].transform(
-    lambda x: x.rolling(30, min_periods=15).std())
+    lambda x: x.rolling(30, min_periods=15).std().shift(1))
 
 # Stock-level long-run vol (for vol ratio feature)
-stock_vol = price.groupby('underlying')['ret'].std().rename('stock_vol')
-price = price.join(stock_vol, on='underlying')
+# past data only: expanding window ending the day before
+price['stock_vol'] = price.groupby('underlying')['ret'].transform(
+    lambda x: x.expanding(min_periods=15).std().shift(1))
 
 # ── 4. Flag earnings days ──────────────────────────────────────────────────────
 earn_set = set(zip(earn['underlying'], earn['date']))

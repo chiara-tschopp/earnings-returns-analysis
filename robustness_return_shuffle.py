@@ -80,8 +80,10 @@ merged['lag'] = merged['date_rank'] - merged['earn_rank']
 drift = merged[merged['lag'].between(-WINDOW, WINDOW)].groupby('lag')['excess_ret'].mean()
 
 # Rolling vol -> |move|
+# shift(1): the window must END the day before earnings. Without it the
+# earnings-day return is inside its own predictor (look-ahead).
 price['rolling_vol'] = price.groupby('underlying')['ret'].transform(
-    lambda x: x.rolling(30, min_periods=15).std())
+    lambda x: x.rolling(30, min_periods=15).std().shift(1))
 edays_v = edays.merge(price[['underlying', 'date', 'rolling_vol']],
                       on=['underlying', 'date'], how='left')
 valid_vol = edays_v.dropna(subset=['rolling_vol', 'ret'])
@@ -128,7 +130,7 @@ drift_shuf = (merged_shuf[merged_shuf['lag'].between(-WINDOW, WINDOW)]
 
 # --- shuffled rolling vol correlation ---
 price_shuf['rolling_vol'] = price_shuf.groupby('underlying')['ret'].transform(
-    lambda x: x.rolling(30, min_periods=15).std())
+    lambda x: x.rolling(30, min_periods=15).std().shift(1))
 edays_v_shuf = edays_shuf.merge(
     price_shuf[['underlying', 'date', 'rolling_vol']],
     on=['underlying', 'date'], how='left')
@@ -240,13 +242,13 @@ ax.set_xticks(x)
 ax.set_xticklabels(metrics, fontsize=10)
 ax.set_ylabel('Pearson r with |Earnings Move|')
 ax.set_title('Signal Decomposition: Total vs Cross-Sectional Artifact\n'
-             'Shuffled baseline = cross-stock σ effect only; gap = genuine temporal signal')
+             'Shuffled = cross-stock σ effect only; only a positive gap would be temporal signal')
 ax.legend(fontsize=9)
 # annotate genuine signal
 for i, (rv, sv) in enumerate(zip(real_vals, shuf_vals)):
     gap = rv - sv
     mid = (rv + sv) / 2
-    ax.annotate(f'Temporal\nsignal: {gap:.3f}',
+    ax.annotate(f'Real − shuffled:\n{gap:+.3f}',
                 xy=(i, mid), xytext=(i + 0.5, mid),
                 fontsize=8, color=C_ORANGE, fontweight='bold',
                 arrowprops=dict(arrowstyle='->', color=C_ORANGE, lw=1.5))

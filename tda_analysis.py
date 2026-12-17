@@ -55,7 +55,7 @@ plt.rcParams.update({
     'axes.titlesize': 11, 'axes.labelsize': 9,
 })
 
-FIGDIR = "/sessions/practical-gallant-curie/mnt/Case Study Earnings Analysis"
+FIGDIR = "."   # run from the repository root
 
 # ══════════════════════════════════════════════════════════════════════════════
 # 1. LOAD & COMPUTE LOG RETURNS
@@ -75,8 +75,10 @@ price = price.join(idx.set_index('date')['idx_ret'], on='date')
 price['excess_ret'] = price['ret'] - price['idx_ret']
 
 # rolling vol BEFORE filtering (so the earnings slice inherits it)
+# shift(1): the window must END the day before earnings. Without it the
+# earnings-day return is inside its own predictor (look-ahead).
 price['rolling_vol'] = price.groupby('underlying')['ret'].transform(
-    lambda x: x.rolling(30, min_periods=15).std())
+    lambda x: x.rolling(30, min_periods=15).std().shift(1))
 
 # integer date rank per stock (used for window extraction later)
 price['date_rank'] = price.groupby('underlying')['date'].rank(method='first').astype(int)
@@ -86,7 +88,7 @@ earn_keys = earn.copy()
 earn_keys['is_earnings'] = True
 price = price.merge(earn_keys[['underlying','date','is_earnings']],
                     on=['underlying','date'], how='left')
-price['is_earnings'] = price['is_earnings'].fillna(False)
+price['is_earnings'] = price['is_earnings'].eq(True)   # NaN -> False, true bool dtype
 
 edays = price[price['is_earnings']].copy()
 ndays = price[~price['is_earnings'] & price['ret'].notna()].copy()
@@ -95,14 +97,20 @@ print(f"  Earnings events: {len(edays)}  |  Non-earnings: {len(ndays)}")
 # ══════════════════════════════════════════════════════════════════════════════
 # 2. BUILD FEATURE MATRIX  (pre-earnings information only)
 # ══════════════════════════════════════════════════════════════════════════════
-ne_std = ndays.groupby('underlying')['ret'].std().rename('ne_std')
-e_std  = edays.groupby('underlying')['ret'].std().rename('e_std')
-stock_vol_ratio = (e_std / ne_std).rename('stock_vol_ratio')
+# Past-only version of "how much does this stock move on earnings vs normally":
+# mean |move| over EARLIER earnings / expanding non-earnings std up to the day
+# before. (A full-sample ratio would include this and future earnings moves.)
+price['ne_std_past'] = (price['ret'].where(~price['is_earnings'])
+    .groupby(price['underlying'])
+    .transform(lambda x: x.expanding(min_periods=15).std().shift(1)))
+edays = edays.join(price['ne_std_past'])
 
 edays_s = edays.sort_values(['underlying','date']).copy()
 edays_s['prev_abs'] = edays_s.groupby('underlying')['ret'].transform(
     lambda x: x.abs().shift(1))
-edays_s = edays_s.join(stock_vol_ratio, on='underlying')
+past_move = edays_s.groupby('underlying')['ret'].transform(
+    lambda x: x.abs().shift(1).expanding().mean())
+edays_s['stock_vol_ratio'] = past_move / edays_s['ne_std_past']
 
 edays_s['year']      = edays_s['date'].dt.year
 edays_s['quarter']   = edays_s['date'].dt.quarter
@@ -349,6 +357,22 @@ print(f"  Baseline R²    : {cv_b.mean():.4f} ± {cv_b.std():.4f}")
 print(f"  TDA-augmented  : {cv_t.mean():.4f} ± {cv_t.std():.4f}")
 print(f"  Improvement    : {(cv_t.mean()-cv_b.mean())*100:+.2f} pp")
 
+# Walk-forward by year: train on all earlier years, test on the next one.
+# R² is measured against the training-sample mean, the only mean known then.
+def walk_forward_r2(cols, first_test_year=2019):
+    yr = df_m['date'].dt.year
+    sse = sst = 0.0
+    for y in range(first_test_year, yr.max() + 1):
+        tr, te = df_m[yr < y], df_m[yr == y]
+        sc = StandardScaler().fit(tr[cols])
+        fit = Ridge(alpha=1.0).fit(sc.transform(tr[cols]), tr['abs_move'])
+        sse += ((te['abs_move'] - fit.predict(sc.transform(te[cols]))) ** 2).sum()
+        sst += ((te['abs_move'] - tr['abs_move'].mean()) ** 2).sum()
+    return 1 - sse / sst
+
+print("  Walk-forward R² (2019-2025): "
+      f"baseline {walk_forward_r2(BASE):.4f}  TDA-augmented {walk_forward_r2(TDA_F):.4f}")
+
 # ══════════════════════════════════════════════════════════════════════════════
 # 7. FIGURE — TDA predictive features
 # ══════════════════════════════════════════════════════════════════════════════
@@ -423,16 +447,18 @@ errs   = [cv_b.std(),  cv_t.std()]
 bars   = ax.bar(models, means, yerr=errs, color=[C_BLUE, C_PURPLE],
                 alpha=0.8, edgecolor='white', capsize=6, width=0.5)
 for bar, mv in zip(bars, means):
-    ax.text(bar.get_x()+bar.get_width()/2, mv+0.002,
+    ax.text(bar.get_x()+bar.get_width()*0.27, mv+0.002,
             f'R²={mv:.4f}', ha='center', fontsize=9, fontweight='bold')
 delta = cv_t.mean() - cv_b.mean()
 ax.annotate(f'Δ = {delta*100:+.2f} pp', xy=(1, cv_t.mean()),
-            xytext=(0.45, max(means)*1.18), fontsize=9, color=C_PURPLE,
+            xytext=(0.42, max(m + e for m, e in zip(means, errs)) * 1.15), fontsize=9, color=C_PURPLE,
             fontweight='bold',
             arrowprops=dict(arrowstyle='->', color=C_PURPLE, lw=1.5))
 ax.set_title('5-Fold CV R²: |Earnings Move| Prediction')
 ax.set_ylabel('Cross-validated R²')
-ax.set_ylim(0, max(means)*1.3)
+ax.axhline(0, color='black', lw=0.8)
+span = max(m + e for m, e in zip(means, errs))
+ax.set_ylim(min(0, min(m - e for m, e in zip(means, errs))) * 1.15, span * 1.35)
 
 plt.tight_layout()
 plt.savefig(f'{FIGDIR}/fig7_tda_predictive.png', dpi=150, bbox_inches='tight', facecolor='white')
