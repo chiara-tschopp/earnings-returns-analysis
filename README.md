@@ -76,6 +76,73 @@ The volatility spike is tied to the earnings dates. Pre-earnings volatility does
 
 Mapper gives 125 nodes for low movers and 114 for high movers. The groups are defined by the outcome itself and the difference has not been tested for significance, so this is descriptive only.
 
+## Figures
+
+### Earnings days vs normal days
+
+![Return distributions on earnings and non-earnings days](fig1_overview.png)
+
+Earnings-day returns are far more spread out than normal days (2.71× the volatility), and 42% of moves are larger than 5%.
+
+### Nothing tested predicts the size of the move
+
+![Path-shape features and prediction test](fig7_tda_predictive.png)
+
+Bottom right: R² is 0.009 with and without the TDA features, and the error bars include zero.
+
+### Real returns vs shuffled returns
+
+![Real data compared with the shuffled null model](fig5_shuffled_robustness.png)
+
+The volatility spike disappears when returns are shuffled. Bottom right: pre-earnings volatility has a weaker link to move size in the real data (0.107) than in the shuffled data (0.159).
+
+### Volatility and previous moves
+
+![Volatility, persistence and quantile comparison](fig3_volatility.png)
+
+Pre-earnings volatility (r = 0.11) and the previous earnings move (r = 0.12) are only weakly related to the next move.
+
+<details>
+<summary>More figures: stock level, drift, Mapper, persistent homology, subgroups</summary>
+
+**Differences between stocks**
+
+![Stock-level patterns](fig2_stock_level.png)
+
+All 100 stocks have a negative average, one of the signs that the supplied data was altered.
+
+**Drift and timing**
+
+![Drift around earnings, by quarter, weekday and year](fig4_drift_temporal.png)
+
+The negative average is confined to the earnings day and appears in every quarter and on every weekday.
+
+**Drift vs permuted days**
+
+![Drift compared with a lag-permutation null](fig_drift_vs_null.png)
+
+Made by an earlier script that is not in this repository, so the current code does not regenerate it.
+
+**Mapper graph**
+
+![Mapper graph of earnings events](fig5_mapper.png)
+
+Exploratory only. Each node is a group of similar events, coloured by average move size.
+
+**Persistent homology**
+
+![Persistence barcodes and diagrams](fig6_persistence.png)
+
+The "significant" counts in the titles should not be read as real clusters. The cutoff is the median lifetime, so about half of the points always pass it.
+
+**Subgroups since 2020**
+
+![Topology of high and low movers](fig_tda_subgroups.png)
+
+Descriptive only: the groups are defined by the outcome, and the differences were not tested.
+
+</details>
+
 ## Files
 
 | File | Purpose |
@@ -85,8 +152,6 @@ Mapper gives 125 nodes for low movers and 114 for high movers. The groups are de
 | `tda_analysis.py` | Mapper, persistent homology, prediction test |
 | `tda_subgroup_analysis.py` | Subgroups since 2020 |
 | `leakage_check.py` | Look-ahead test for the volatility feature |
-
-`fig_drift_vs_null.png` comes from an earlier script that is not in this repository, so the current code does not regenerate it.
 
 ## Running it
 
