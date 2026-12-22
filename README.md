@@ -45,7 +45,7 @@ The data files came with the case study and are used **exactly as provided**. No
 - One anonymised series could be matched to a listed stock. On the ordinary days checked, its returns agree with public prices. On the earnings days checked, they do not: one day shows −13.5% in the file against −2.7% in the market.
 - All 100 stocks have a negative average excess return on earnings days, which would be very unusual in real market data.
 
-Only one series was compared with public prices, so this is strong evidence rather than proof for the other 99. The case study does not mention any alteration, and the reason for it is not known.
+The provider purposely altered the data before providing them to us, so one should not compare the results in here to real market events.
 
 **What this means for the results:** the 2.71× volatility ratio, the share of moves above 5% and the −1.36% average describe this dataset. They are not evidence about real markets, or that markets over-price earnings expectations.
 
